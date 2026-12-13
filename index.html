@@ -135,9 +135,11 @@ button{cursor:pointer}
  <div class="wrap est">
   <div>
    <h2 class="sh">Cost estimator</h2>
-   <p class="lead">Choose an example or enter your own numbers. The estimate uses SCREC's published recharge rates, ready to drop into a grant budget.</p>
-   <div class="presets" id="presets"></div>
+   <p class="lead">Pick a trial type for typical starting values, then adjust them to your design. The estimate uses SCREC's published recharge rates, ready to drop into a grant budget.</p>
    <form class="form" id="form">
+    <label class="full">Trial type
+     <select id="ttype"></select>
+    </label>
     <label class="full">PI rate type
      <select id="rate">
       <option value="uc">UC-affiliated PI</option>
@@ -484,7 +486,7 @@ function show(id){
  if(b){
   if(b.p)panel.innerHTML=`<div class="hd"><span class="tag occ">In use</span><h2>Block ${esc(b.id)}</h2><p>${esc(b.t)}</p></div><dl><dt>Project</dt><dd>#${esc(b.p)}</dd><dt>Lead</dt><dd>${esc(b.pi)}</dd><dt>Area</dt><dd>${b.ac} acres</dd></dl><p class="note">Interested in collaborating? The Center can connect you with the project lead.</p>`;
   else{panel.innerHTML=`<div class="hd"><span class="tag open">Open</span><h2>Block ${esc(b.id)}</h2><p>Open field land, ready for a new trial: vegetables, row crops, demonstrations or technology testing.</p></div><dl><dt>Area</dt><dd>${b.ac} acres</dd><dt>Field rent</dt><dd>$${fmt(b.ac*R().f)} per year for the whole block (${esc(R().n)})</dd></dl><button class="btn" id="use" type="button">Price a trial here</button>`;
-   document.getElementById('use').addEventListener('click',()=>{document.getElementById('acres').value=Math.min(b.ac,1);calc();document.getElementById('est').scrollIntoView({behavior:'smooth'})})}
+   document.getElementById('use').addEventListener('click',()=>{document.getElementById('acres').value=Math.min(b.ac,1);document.getElementById('ttype').value='custom';calc();document.getElementById('est').scrollIntoView({behavior:'smooth'})})}
  } else {const g=bldgs.find(x=>x.id===id);panel.innerHTML=`<div class="hd"><span class="tag bld">Campus</span><h2>${esc(g.n)}</h2></div><p style="margin:0">${esc(g.d)}</p>`}
 }
 let last='';
@@ -497,13 +499,18 @@ function calc(){
  last=`SCREC cost estimate (${r.n}, 2026–27 rates)\n`+items.map(i=>`${i[0]}: $${fmt(i[1])} (${i[3]})`).join('\n')+`\nTotal: $${fmt(tot)}\nEstimate only; final budget confirmed by South Coast REC.`;
 }
 const presets=[
- {n:'Lettuce, ¼ acre, one season',v:{acres:.25,years:1,hours:40,sqft:0,ccf:30}},
- {n:'Greenhouse pot trial',v:{acres:0,years:1,hours:20,sqft:200,ccf:5}},
- {n:'1-acre orchard trial',v:{acres:1,years:1,hours:120,sqft:0,ccf:300}},
- {n:'Demo garden, ½ acre, 3 years',v:{acres:.5,years:3,hours:150,sqft:0,ccf:200}}
+ {n:'Row crops: vegetables, ¼ acre, one season',v:{acres:.25,years:1,hours:40,sqft:0,ccf:30}},
+ {n:'Field crops: 1 acre, one season',v:{acres:1,years:1,hours:60,sqft:0,ccf:150}},
+ {n:'Orchard or tree crops: 1 acre, 3 years',v:{acres:1,years:3,hours:360,sqft:0,ccf:2600}},
+ {n:'Greenhouse trial: 200 sq ft, one year',v:{acres:0,years:1,hours:20,sqft:200,ccf:5}},
+ {n:'Lathhouse or nursery container trial: 400 sq ft',v:{acres:0,years:1,hours:40,sqft:400,ccf:10}},
+ {n:'Turfgrass or landscape plots: 0.1 acre, 2 years',v:{acres:.1,years:2,hours:80,sqft:0,ccf:350}},
+ {n:'Demonstration garden: ½ acre, 3 years',v:{acres:.5,years:3,hours:150,sqft:0,ccf:200}}
 ];
-document.getElementById('presets').innerHTML=presets.map((p,i)=>`<button class="pre" type="button" id="pre-${i}" data-i="${i}">${p.n}</button>`).join('');
-document.getElementById('presets').addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(!t)return;const v=presets[t.dataset.i].v;for(const k in v)document.getElementById(k).value=v[k];calc()});
+const ttype=document.getElementById('ttype');
+ttype.innerHTML=presets.map((p,i)=>`<option value="${i}">${esc(p.n)}</option>`).join('')+'<option value="custom">Custom: enter your own numbers</option>';
+ttype.addEventListener('change',()=>{const p=presets[ttype.value];if(p){for(const k in p.v)document.getElementById(k).value=p.v[k]}calc()});
+document.getElementById('form').addEventListener('input',e=>{if(e.target.id!=='ttype'&&e.target.id!=='rate')ttype.value='custom'});
 document.getElementById('form').addEventListener('input',()=>{calc();if(sel)show(sel)});
 document.getElementById('form').addEventListener('submit',e=>e.preventDefault());
 document.getElementById('copy').addEventListener('click',async()=>{const n=document.getElementById('copied');try{await navigator.clipboard.writeText(last);n.textContent='Copied. Paste it into your budget justification.'}catch(err){n.textContent=last}});
