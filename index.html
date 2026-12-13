@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCREC research portal</title>
+<meta name="claude:search" content="A proof-of-concept research portal for a UC research and extension center. Visitors explore a 3D isometric map of field blocks, see which are occupied by projects and which are open, click buildings in the central campus, and get an instant research cost estimate from published recharge rates. Like an interactive campus map combined with a grant budget calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;600;700&family=Montserrat:wght@800;900&family=Source+Sans+3:wght@400;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--blue:#005581;--ucb:#1295d8;--gold:#ffb511;--bg:light-dark(#ffffff,#0b1a26);--ink:light-dark(#13212c,#e8f0f6);--soft:light-dark(#566573,#9fb2c2);--card:light-dark(#ffffff,#112434);--line:light-dark(#dfe6ec,#24394a);--tint:light-dark(#eef6fb,#0f2231)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;line-height:1.08;margin:0;font-weight:700}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;font-size:16px}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar0{background:var(--blue);color:#fff;font-size:14px;padding:8px max(4vw,16px)}
+.bar0 .wrap{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between}
+.bar0 span:last-child{color:var(--gold);font-weight:700}
+.hero{background:var(--tint)}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.top .sh{font-size:clamp(26px,3vw,34px);color:light-dark(var(--blue),#fff)}
+.top p{margin:10px 0 0;color:var(--soft);max-width:58ch;font-size:17px}
+.stats{display:flex;gap:0;border:1px solid var(--line);background:var(--card);border-radius:10px;overflow:hidden}
+.stat{padding:12px 20px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0}
+.stat b{display:block;font:700 30px/1 "Source Serif 4",serif;color:light-dark(var(--blue),#fff)}
+.stat.o b{color:light-dark(#b07800,var(--gold))}
+.stat span{font-size:14px;color:var(--soft)}
+.filters{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);margin-bottom:14px}
+.chip{border:0;border-left:1px solid var(--line);background:transparent;color:var(--ink);padding:10px 18px;min-height:44px;font-weight:700}
+.chip:first-child{border-left:0}
+.chip[aria-pressed=true]{background:var(--blue);color:#fff}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;position:relative}
+@media(min-width:900px){.panel{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:6px 32px;align-items:center}.panel .hd{grid-row:span 2}#panel dl{border-top:0;padding-top:0;margin:0}}
+.mapbox{background:linear-gradient(180deg,light-dark(#dcecf7,#12293a),light-dark(#f6fafd,#0d1f2d));border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#map{display:block;width:100%;height:auto}
+#map [data-id],#map [data-b]{cursor:pointer}
+#map .dim{opacity:.28}
+#map .sel .face{stroke:var(--gold);stroke-width:4}
+#map g[data-id]:hover .face,#map g[data-b]:hover .face{stroke:#fff;stroke-width:3}
+.panel{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--blue);border-radius:12px;padding:20px 24px}
+.panel h2{font-size:26px;margin:4px 0 8px}
+.tag{display:inline-block;border-radius:4px;padding:2px 10px;font-weight:800;font-size:13px}
+.tag.open{background:var(--gold);color:#13212c}.tag.occ{background:#2e7d4f;color:#fff}.tag.bld{background:var(--ucb);color:#fff}
+.panel dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:14px 0;border-top:1px solid var(--line);padding-top:12px}
+.panel dt{color:var(--soft);font-size:14px}.panel dd{margin:0;font-weight:700}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:12px 18px;font-weight:700;min-height:44px}
+.btn:hover{background:#00466b}
+.note{font-size:13px;color:var(--soft);margin-top:10px}
+</style>
+<div class="bar0"><div class="wrap"><span>South Coast Research and Extension Center · Irvine, California</span><span>Proof of concept, not an official UC ANR site</span></div></div>
+<style>
+.banner{background:#cdeee5;position:relative;border-bottom:0}
+.bt{padding:clamp(26px,4vw,48px) max(4vw,16px) 14px;text-align:center;position:relative;z-index:1}
+.bt h1{font:900 clamp(30px,5vw,60px)/1.02 Montserrat,"Source Sans 3",sans-serif;color:#10291c;letter-spacing:-.01em;margin:0 auto;max-width:20ch}
+.bt p{margin:12px auto 0;color:#1f4a33;max-width:52ch;font-size:clamp(16px,1.6vw,18px);font-weight:700}
+.scene{position:relative;height:clamp(170px,21vw,320px);margin-top:-8px}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.badge{position:absolute;left:max(4vw,16px);bottom:clamp(8px,1.2vw,18px);color:#fff;font:900 clamp(16px,2vw,26px)/1 Montserrat,sans-serif}
+.badge span{display:block;font:700 clamp(12px,1.1vw,15px)/1.3 "Source Sans 3",sans-serif;opacity:.9;margin-top:4px}
+</style>
+<section class="banner">
+<div class="bt">
+ <h1>Find a research site at South Coast REC</h1>
+ <p>See which field blocks are in use and which are open, explore the campus, and price a trial in a minute.</p>
+</div>
+<div class="scene">
+<svg viewBox="0 0 1600 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs><clipPath id="fc"><path d="M0 118 H1600 V300 C1250 250 900 330 520 300 C320 285 150 300 0 320Z"/></clipPath></defs>
+<rect width="1600" height="340" fill="#cdeee5"/>
+<g fill="#fff"><path d="M60 70 q10 -30 44 -22 q14 -30 52 -16 q30 -8 36 20 q30 4 24 22 H52 q-14 -4 8 -4Z"/><path d="M1330 58 q12 -28 46 -20 q18 -28 56 -12 q30 -4 32 22 q28 6 18 22 H1320 q-10 -6 10 -12Z"/></g>
+<g clip-path="url(#fc)"><polygon points="-140,110 -62,110 -408,330 -520,330" fill="#2e8b4a"/><polygon points="-62,110 16,110 -296,330 -408,330" fill="#3aa35a"/><polygon points="16,110 94,110 -184,330 -296,330" fill="#79c36a"/><polygon points="94,110 172,110 -72,330 -184,330" fill="#f6d27a"/><polygon points="172,110 250,110 40,330 -72,330" fill="#f2c14e"/><polygon points="250,110 328,110 152,330 40,330" fill="#2a7a45"/><polygon points="328,110 406,110 264,330 152,330" fill="#1f6e3d"/><polygon points="406,110 484,110 376,330 264,330" fill="#5db86a"/><polygon points="484,110 562,110 488,330 376,330" fill="#a6d98a"/><polygon points="562,110 640,110 600,330 488,330" fill="#2e8b4a"/><polygon points="640,110 718,110 712,330 600,330" fill="#3aa35a"/><polygon points="718,110 796,110 824,330 712,330" fill="#79c36a"/><polygon points="796,110 874,110 936,330 824,330" fill="#f6d27a"/><polygon points="874,110 952,110 1048,330 936,330" fill="#f2c14e"/><polygon points="952,110 1030,110 1160,330 1048,330" fill="#2a7a45"/><polygon points="1030,110 1108,110 1272,330 1160,330" fill="#1f6e3d"/><polygon points="1108,110 1186,110 1384,330 1272,330" fill="#5db86a"/><polygon points="1186,110 1264,110 1496,330 1384,330" fill="#a6d98a"/><polygon points="1264,110 1342,110 1608,330 1496,330" fill="#2e8b4a"/><polygon points="1342,110 1420,110 1720,330 1608,330" fill="#3aa35a"/><polygon points="1420,110 1498,110 1832,330 1720,330" fill="#79c36a"/><polygon points="1498,110 1576,110 1944,330 1832,330" fill="#f6d27a"/><polygon points="1576,110 1654,110 2056,330 1944,330" fill="#f2c14e"/><polygon points="1654,110 1732,110 2168,330 2056,330" fill="#2a7a45"/><g stroke="#fff" stroke-width="4"><line x1="-140" y1="110" x2="-520" y2="330"/><line x1="-62" y1="110" x2="-408" y2="330"/><line x1="16" y1="110" x2="-296" y2="330"/><line x1="94" y1="110" x2="-184" y2="330"/><line x1="172" y1="110" x2="-72" y2="330"/><line x1="250" y1="110" x2="40" y2="330"/><line x1="328" y1="110" x2="152" y2="330"/><line x1="406" y1="110" x2="264" y2="330"/><line x1="484" y1="110" x2="376" y2="330"/><line x1="562" y1="110" x2="488" y2="330"/><line x1="640" y1="110" x2="600" y2="330"/><line x1="718" y1="110" x2="712" y2="330"/><line x1="796" y1="110" x2="824" y2="330"/><line x1="874" y1="110" x2="936" y2="330"/><line x1="952" y1="110" x2="1048" y2="330"/><line x1="1030" y1="110" x2="1160" y2="330"/><line x1="1108" y1="110" x2="1272" y2="330"/><line x1="1186" y1="110" x2="1384" y2="330"/><line x1="1264" y1="110" x2="1496" y2="330"/><line x1="1342" y1="110" x2="1608" y2="330"/><line x1="1420" y1="110" x2="1720" y2="330"/><line x1="1498" y1="110" x2="1832" y2="330"/><line x1="1576" y1="110" x2="1944" y2="330"/><line x1="1654" y1="110" x2="2056" y2="330"/><line x1="1732" y1="110" x2="2168" y2="330"/></g></g>
+<path d="M0 150 Q0 105 40 140 Q80 105 120 140 Q160 105 200 140 Q240 105 280 140 Q320 105 360 140 Q400 105 440 140 Q480 105 520 140 Q560 105 600 140 Q640 105 680 140 Q720 105 760 140 Q800 105 840 140 Q880 105 920 140 Q960 105 1000 140 Q1040 105 1080 140 Q1120 105 1160 140 Q1200 105 1240 140 Q1280 105 1320 140 Q1360 105 1400 140 Q1440 105 1480 140 Q1520 105 1560 140 Q1600 105 1640 140 L1640 175 L-40 175Z" fill="#5fae55" stroke="#fff" stroke-width="4"/>
+<path d="M0 140 Q45 80 90 118 Q135 72 180 118 Q225 62 270 118 Q315 90 360 118 Q405 62 450 118 Q495 72 540 118 Q585 80 630 118 Q675 72 720 118 Q765 62 810 118 Q855 90 900 118 Q945 62 990 118 Q1035 72 1080 118 Q1125 80 1170 118 Q1215 72 1260 118 Q1305 62 1350 118 Q1395 90 1440 118 Q1485 62 1530 118 Q1575 72 1620 118 L1600 160 L0 160Z" fill="#8fcf6e" stroke="#fff" stroke-width="4"/>
+<path d="M0 258 C300 222 520 272 760 288 C980 302 1200 250 1600 268 V340 H0Z" fill="#fff"/>
+<path d="M0 266 C300 230 520 280 760 296 C980 310 1200 258 1600 276 V340 H0Z" fill="#3f7f47"/>
+</svg>
+<div class="badge">70 years of research<span>South Coast REC, 1956–2026</span></div>
+</div>
+</section>
+<header class="band hero">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h2 class="sh" style="margin:0">Field map</h2>
+    <p>Select any block or building for details.</p>
+   </div>
+   <div class="stats" id="stats"></div>
+  </div>
+  <div class="filters" role="group" aria-label="Filter blocks">
+   <button class="chip" id="f-all" aria-pressed="true" data-f="all">All blocks</button>
+   <button class="chip" id="f-open" aria-pressed="false" data-f="open">Open</button>
+   <button class="chip" id="f-occ" aria-pressed="false" data-f="occ">In use</button>
+  </div>
+  <div class="mapgrid">
+   <div class="mapbox"><svg id="map" viewBox="-560 -135 1270 820" role="img" aria-label="3D map of South Coast REC field blocks and central campus buildings"></svg></div>
+   <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+  <p class="note">Demo: block layout, names and acreages are illustrative. Projects and PIs are from SCREC's public Current Research pages; rates are SCREC's published 2026–27 recharge rates.</p>
+ </div>
+</header>
+
+<style>
+.est{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.est{grid-template-columns:minmax(0,1fr)}}
+.sh{font-size:clamp(28px,3.6vw,38px);color:light-dark(var(--blue),#fff);margin-bottom:8px}
+.lead{color:var(--soft);margin:0 0 18px;max-width:60ch;font-size:17px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.pre{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;min-height:44px;font-weight:600}
+.pre:hover{border-color:var(--ucb)}
+.form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.form label{display:grid;gap:4px;font-weight:700;font-size:15px}
+.form input,.form select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:10px 12px;min-height:44px}
+.form .full{grid-column:1/-1}
+.out{background:var(--tint);border-radius:12px;padding:24px;border-left:6px solid var(--gold)}
+.total{font:700 clamp(40px,6vw,54px)/1 "Source Serif 4",serif;margin:6px 0 10px;color:light-dark(var(--blue),#fff)}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;margin:10px 0;font-size:15px}
+.track{height:12px;border-radius:3px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%}
+.row b{text-align:right}
+</style>
+<section class="band" id="est">
+ <div class="wrap est">
+  <div>
+   <h2 class="sh">Cost estimator</h2>
+   <p class="lead">Choose an example or enter your own numbers. The estimate uses SCREC's published recharge rates, ready to drop into a grant budget.</p>
+   <div class="presets" id="presets"></div>
+   <form class="form" id="form">
+    <label class="full">PI rate type
+     <select id="rate">
+      <option value="uc">UC-affiliated PI</option>
+      <option value="full">Full cost recharge</option>
+      <option value="nonuc">Non-UC (includes non-university differential)</option>
+     </select>
+    </label>
+    <label>Field area (acres)<input id="acres" type="number" min="0" step="0.05" value="0.25"></label>
+    <label>Years of field rent<input id="years" type="number" min="1" step="1" value="1"></label>
+    <label>Field labor (hours)<input id="hours" type="number" min="0" step="1" value="40"></label>
+    <label>Greenhouse or lathhouse (sq ft)<input id="sqft" type="number" min="0" step="10" value="0"></label>
+    <label class="full">Irrigation water (CCF)<input id="ccf" type="number" min="0" step="1" value="30"></label>
+   </form>
+  </div>
+  <div class="out">
+   <div id="sum"></div>
+   <div id="rows"></div>
+   <button class="btn" id="copy" type="button">Copy estimate</button>
+   <p class="note" id="copied">Field and space rent are billed yearly up front; labor and water monthly. This is an estimate; the Center confirms the final budget when you submit a proposal.</p>
+  </div>
+ </div>
+</section>
+
+<style>
+#inq{background:var(--tint)}
+.inq{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.inq{grid-template-columns:minmax(0,1fr)}}
+.iform{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px}
+.iform label{display:grid;gap:4px;font-weight:700;font-size:15px}
+.iform input,.iform select,.iform textarea{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:10px 12px;min-height:44px;font:inherit;font-size:16px}
+.iform textarea{min-height:120px;resize:vertical}
+.iform .full{grid-column:1/-1}
+.iform .chk{display:flex;gap:10px;align-items:center;font-weight:600}
+.iform .chk input{min-height:auto;width:20px;height:20px}
+#istatus{font-weight:700;margin:0}
+.side h3{font-size:22px;color:light-dark(var(--blue),#fff);margin-bottom:8px}
+.side ul{padding-left:18px;margin:0 0 16px}
+.inbox{margin-top:24px}
+.inbox article{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.inbox article b{display:block;font-size:17px}
+.inbox article small{color:var(--soft)}
+.inbox article p{margin:6px 0 0;white-space:pre-wrap}
+</style>
+<section class="band" id="inq">
+ <div class="wrap">
+  <h2 class="sh">Submit a project plan or inquiry</h2>
+  <p class="lead">Advisors, faculty and partners can send a project idea, ask about space, or request a visit. The Center replies within five business days.</p>
+  <div class="inq">
+   <form class="iform" id="iform" novalidate>
+    <label>Name<input id="i-name" required autocomplete="name"></label>
+    <label>Email<input id="i-email" type="email" required autocomplete="email"></label>
+    <label>Affiliation<input id="i-aff" placeholder="e.g. UCCE Riverside County"></label>
+    <label>Role
+     <select id="i-role"><option>CE advisor</option><option>CE specialist</option><option>Campus faculty</option><option>Postdoc or graduate student</option><option>Industry or agency partner</option><option>Community organization</option><option>Other</option></select>
+    </label>
+    <label>Type of request
+     <select id="i-type"><option>New research or demonstration project</option><option>Question about space, rates or services</option><option>Collaboration with a current project</option><option>Workshop, tour or event</option></select>
+    </label>
+    <label>Preferred location<select id="i-block"></select></label>
+    <label>Area needed<input id="i-area" placeholder="e.g. 0.25 acre or 200 sq ft"></label>
+    <label>Planned start<input id="i-start" placeholder="e.g. Spring 2027"></label>
+    <label class="full">Project plan or question<textarea id="i-msg" required placeholder="Crop or topic, objectives, timeline, labor or data-collection help you need, funding status"></textarea></label>
+    <label class="chk full"><input id="i-est" type="checkbox" checked> Attach my current cost estimate</label>
+    <div class="full" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center"><button class="btn" id="i-send" type="submit">Submit</button><p id="istatus" aria-live="polite"></p></div>
+   </form>
+   <div class="side">
+    <h3>What happens next</h3>
+    <ul><li>The Center reviews your request and replies by email.</li><li>For new projects, staff help you size space, labor and budget.</li><li>You then submit a formal proposal for Research Advisory Committee review.</li></ul>
+    <p class="note">Demo: submitting opens an email draft addressed to the demo's author with your request filled in.</p>
+   </div>
+  </div>
+  <div class="inbox" id="inbox" hidden><h3 class="sh" style="font-size:26px">Submissions inbox</h3><p class="note" style="margin-top:0">Only you can see this list.</p><div id="inbox-list"></div></div>
+ </div>
+</section>
+
+<style>
+.prof{background:var(--tint)}
+.prof .sh{color:light-dark(var(--blue),#fff)}
+.cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+.pc{grid-column:span 2;border-radius:12px;padding:22px;min-height:170px;color:#fff}
+.pc:nth-child(n+4){grid-column:span 3}
+@media(max-width:900px){.cards{grid-template-columns:minmax(0,1fr)}.pc,.pc:nth-child(n+4){grid-column:auto;min-height:0}}
+.pc b{display:block;font:700 21px/1.2 "Source Serif 4",serif;margin-bottom:8px}
+.pc span{font-size:16px}
+.pc.loc{background:#005581}
+.pc.soil{background:#7a4e24}
+.pc.clim{background:#1295d8;color:#0b1a26}
+.pc.fac{background:#2e7d4f}
+.pc.int{background:#ffb511;color:#13212c}
+.crops{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.crops span{background:rgba(255,255,255,.55);border-radius:4px;padding:2px 10px;font-weight:700;font-size:14px;color:#13212c}
+</style>
+<section class="band prof">
+ <div class="wrap">
+  <h2 class="sh">Site profile</h2>
+  <p class="lead">Is SCREC the right place for your trial? The basics at a glance.</p>
+  <div class="cards">
+   <div class="pc loc"><b>Location</b><span>7601 Irvine Blvd, Irvine. About 200 acres in central Orange County, at the urban–farm edge.</span></div>
+   <div class="pc soil"><b>Soil</b><span>Deep, moderately sloped alluvial fan soil, suited to subtropicals, ornamentals and vegetables.</span></div>
+   <div class="pc clim"><b>Climate</b><span>Mild coastal Mediterranean: dry summers, cool wet winters, rare frost. USDA hardiness zone about 10b.</span></div>
+   <div class="pc fac"><b>Facilities</b><span>Field blocks, greenhouse and lathhouse space, a plant sample processing lab, skilled irrigators and equipment operators.</span></div>
+   <div class="pc int"><b>Local research interests</b><span>Sample list; a regional needs survey would fill this in.</span>
+    <div class="crops"><span>Avocado</span><span>Citrus</span><span>Dragon fruit</span><span>Drought-tolerant landscapes</span><span>Urban vegetables</span><span>Pollinator plants</span><span>Compost use</span></div></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:16px;margin:18px 0 0;padding:0;list-style:none;counter-reset:s}
+.sl li{border-top:4px solid var(--gold);padding-top:12px;counter-increment:s}
+.sl li::before{content:"Step " counter(s);display:block;font:700 15px "Source Sans 3",sans-serif;color:light-dark(var(--blue),var(--gold));margin-bottom:4px}
+.steps a{color:light-dark(var(--blue),var(--gold));font-weight:700}
+footer{border-top:1px solid var(--line);padding:20px max(4vw,16px);font-size:14px;color:var(--soft)}
+</style>
+<section class="band steps">
+ <div class="wrap">
+  <h2 class="sh">Start a project in five steps</h2>
+  <ol class="sl">
+   <li>Find an open block or greenhouse space on the map.</li>
+   <li>Price it with the estimator and add it to your grant budget.</li>
+   <li>Submit a proposal and the Land, Labor and Facilities form online.</li>
+   <li>The Research Advisory Committee reviews it, usually within two weeks.</li>
+   <li>Sign the acceptance letter; the field crew prepares your plot.</li>
+  </ol>
+  <p style="margin-top:20px">Full details: <a href="https://www.ucanr.edu/rec/south-coast-research-and-extension-center/research">SCREC research page</a> · <a href="https://ucanr.edu/rec/south-coast-research-and-extension-center/recharge-rates">2026–27 recharge rates</a></p>
+ </div>
+</section>
+<footer><div class="wrap">Proof of concept prepared by Cuong (Jimmy) Nguyen for the SCREC Director interview, December 2026. Not an official UC ANR site.</div></footer>
+
+<style id="type-pop">
+body{font:18px/1.55 "Space Grotesk",system-ui,sans-serif}
+h1,h2,h3,.sh,.top .sh,.panel h2,.side h3,.bt h1{font-family:Anton,Impact,sans-serif!important;font-weight:400!important;text-transform:uppercase;letter-spacing:.01em}
+.bt h1{font-size:clamp(44px,6.4vw,84px)!important;line-height:.95!important;color:#10291c}
+.bt p{font-size:clamp(17px,1.7vw,20px)!important}
+.badge{font-family:Anton,Impact,sans-serif!important;font-weight:400!important;text-transform:uppercase;font-size:clamp(20px,2.4vw,32px)!important}
+.sh,.top .sh{font-size:clamp(42px,5vw,66px)!important;line-height:.95}
+.lead,.top p{font-size:20px!important}
+.stat b,.total{font-family:Anton,Impact,sans-serif!important;font-weight:400!important}
+.stat b{font-size:42px!important}
+.stat span{font-size:15px}
+.total{font-size:clamp(56px,7vw,80px)!important}
+.chip,.pre{font-size:17px}
+.panel h2{font-size:38px!important}
+.panel p,.panel dd{font-size:18px}
+.row{font-size:17px}
+.form label,.iform label{font-size:16px}
+.form input,.form select,.iform input,.iform select,.iform textarea{font-size:17px}
+.side h3{font-size:30px!important}
+.pc{border-radius:24px!important;min-height:200px;padding:26px!important}
+.pc b{font:400 32px/1 Anton,Impact,sans-serif!important;text-transform:uppercase;margin-bottom:12px!important;color:inherit!important}
+.pc span{font-size:18px!important}
+.pc.loc{background:#214669!important;color:#fff!important}
+.pc.soil{background:#9C6B4E!important;color:#fff!important}
+.pc.clim{background:#6E8CAB!important;color:#fff!important}
+.pc.fac{background:#8BB9D9!important;color:#14263A!important}
+.pc.int{background:#ffb511!important;color:#14263A!important}
+.crops span{font-size:15px!important;border-radius:999px!important;padding:4px 12px!important}
+.sl li{font-size:18px}
+.sl li::before{font-family:Anton,Impact,sans-serif!important;font-weight:400!important;text-transform:uppercase;font-size:20px!important}
+</style>
+<script>
+{
+const B=100,G=20;
+const at=(c,r)=>({x:c*(B+G),y:r*(B+G)});
+const blocks=[
+ {id:'A5',c:4,r:0,ac:12,p:'76',t:'Avocado germplasm collection',pi:'Mary Lu Arpaia, UC Riverside',k:'tree'},
+ {id:'A6',c:5,r:0,ac:10,p:'93',t:'Avocado breeding',pi:'Mary Lu Arpaia, UC Riverside',k:'tree'},
+ {id:'B5',c:4,r:1,ac:8,p:'90',t:'Avocado rootstocks and diseases',pi:'Patricia Manosalva, UC Riverside',k:'tree'},
+ {id:'B6',c:5,r:1,ac:6,p:'210',t:'Citrus relatives',pi:'Tracy Kahn, UC Riverside',k:'citrus'},
+ {id:'C1',c:0,r:2,ac:1,p:'242',t:'Master Gardener extension plots',pi:'Rita Clemons, UCCE Orange County',k:'flower'},
+ {id:'C2',c:1,r:2,ac:2,p:'164',t:'Pitahaya (dragon fruit) variety trial',pi:'Ramiro Lobo, UCCE San Diego',k:'cactus'},
+ {id:'C3',c:2,r:2,ac:2,p:'230',t:'Coffee variety evaluation',pi:'Ramiro Lobo, UCCE San Diego',k:'shrub'},
+ {id:'C4',c:3,r:2,ac:7,p:'211',t:'Extension fruit blocks',pi:'Lindsey Pedroncelli, SCREC',k:'citrus'},
+ {id:'C5',c:4,r:2,ac:9,k:'row'},
+ {id:'C6',c:5,r:2,ac:11,k:'row'},
+ {id:'D1',c:0,r:3,ac:1.5,p:'262',t:'Polyploidy and drought tolerance',pi:'Christopher Shogren, UCCE',k:'flower'},
+ {id:'D2',c:1,r:3,ac:10,k:'row'},
+ {id:'D3',c:2,r:3,ac:3,p:'259',t:'Climate Ready Vines',pi:'Natalie Levy, UCCE',k:'vine'},
+ {id:'D4',c:3,r:3,ac:1,p:'264',t:'Agrivoltaics with adaptive shading',pi:'Grant Johnson, UCCE',k:'solar'},
+ {id:'D5',c:4,r:3,ac:4,p:'224',t:'New urban trees for a new climate',pi:'Alison Berry, UC Davis',k:'tree2'},
+ {id:'D6',c:5,r:3,ac:12,k:'row'},
+ {id:'E1',c:0,r:4,ac:.5,p:'248',t:'Niño Bee Lab research apiary',pi:'Elina Niño, UC Davis',k:'bee'},
+ {id:'E2',c:1,r:4,ac:2,p:'244',t:'Grassland restoration ecology',pi:'Jennifer Funk, UC Davis',k:'grass'},
+ {id:'E3',c:2,r:4,ac:14,k:'row'},
+ {id:'E4',c:3,r:4,ac:8,k:'row'},
+ {id:'E5',c:4,r:4,ac:10,k:'row'},
+ {id:'E6',c:5,r:4,ac:12,k:'row'}
+].map(b=>Object.assign(b,at(b.c,b.r)));
+const bldgs=[
+ {id:'class',n:'Classrooms and observation deck (planned)',d:'From the Engagement Center concept plan: a classroom building with a rooftop observation deck, set along the road at the front of the Center.',x:15,y:14,w:92,d:46},
+ {id:'eng',n:'Engagement Center (planned)',d:'About 9,700 sq ft: a 270-person conference room, offices, small lab, test kitchen and outdoor learning spaces. It faces the road, with pergolas opening onto a central plaza. Home of the Hub for Urban Living.',x:130,y:14,w:100,d:44},
+ {id:'park',n:'Bus drop-off and solar parking (planned)',d:'From the concept plan: a school-bus drop-off for field trips at the road, and parking under solar canopies.',x:252,y:8,w:100,d:92},
+ {id:'demo',n:'Demonstration garden (planned)',d:'From the concept plan: a demonstration area with a circular pergola and Master Gardener raised beds, between the buildings and the research fields.',x:12,y:112,w:132,d:104},
+ {id:'rest',n:'Sustainable landscape demo (planned)',d:'From the concept plan: a sustainable landscape demonstration area with restrooms and Master Gardener storage.',x:158,y:118,w:84,d:92},
+ {id:'over',n:'Overflow parking (planned)',d:'From the concept plan: overflow parking for large events such as the annual Open House.',x:256,y:118,w:96,d:96},
+ {id:'office',n:'Main office',d:'SCREC administration, UCCE Orange County and the Orange County Farm Bureau. Start here for visits and proposals.',x:374,y:12,w:80,d:42},
+ {id:'gh',n:'Greenhouses and lathhouse',d:'Rentable bench space for pot trials and propagation, billed per square foot per year.',x:374,y:66,w:80,d:56},
+ {id:'shop',n:'Field shop and equipment yard',d:'Tractors, sprayers and irrigation supplies, run by the field crew who install and maintain trials.',x:374,y:134,w:80,d:34},
+ {id:'compost',n:'Compost demo (proposed)',d:'A proposed demonstration site for making and using compost, for growers, Master Gardeners and OC Waste & Recycling partners.',x:370,y:178,w:88,d:38}
+];
+const S=.866;
+const Q=(x,y,z=0)=>[(x-y)*S,(x+y)*.5-z];
+const P=(x,y,z=0)=>{const q=Q(x,y,z);return q[0].toFixed(1)+','+q[1].toFixed(1)};
+const poly=(pts,f,ex='')=>`<polygon points="${pts.map(p=>P(...p)).join(' ')}" fill="${f}" ${ex}/>`;
+function prism(x,y,w,d,h,t,l,r,z=0,ex=''){
+ return poly([[x,y+d,z+h],[x+w,y+d,z+h],[x+w,y+d,z],[x,y+d,z]],l)+poly([[x+w,y,z+h],[x+w,y+d,z+h],[x+w,y+d,z],[x+w,y,z]],r)+poly([[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]],t,'class="face" stroke="rgba(0,0,0,.12)" stroke-width="1" '+ex);
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const H=8;
+function shadow(x,y,z,rx){const q=Q(x+4,y+4,z);return `<ellipse cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" rx="${rx}" ry="${rx*.5}" fill="rgba(20,40,20,.25)"/>`}
+function tree(x,y,z,g,r=11,fruit){
+ const a=Q(x,y,z),b=Q(x,y,z+r+6),c=Q(x,y,z+r+14);
+ let s=shadow(x,y,z,r)+`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#6b4a2b" stroke-width="3"/>`;
+ s+=`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${r}" fill="url(#${g})"/>`;
+ if(fruit)s+=`<circle cx="${(c[0]+4).toFixed(1)}" cy="${(c[1]+2).toFixed(1)}" r="2.4" fill="#f59a1b"/><circle cx="${(c[0]-5).toFixed(1)}" cy="${(c[1]+4).toFixed(1)}" r="2.4" fill="#f59a1b"/><circle cx="${(c[0]+1).toFixed(1)}" cy="${(c[1]-5).toFixed(1)}" r="2.2" fill="#f59a1b"/>`;
+ return s;
+}
+const grid3=(x,y)=>{const o=[];for(let j=0;j<3;j++)for(let i=0;i<3;i++)o.push([x+20+i*30,y+20+j*30]);return o};
+function plants(b){
+ const z=H,{x,y,k}=b;let s='';
+ if(k==='tree')grid3(x,y).forEach(p=>s+=tree(p[0],p[1],z,'gA',12));
+ else if(k==='tree2')grid3(x,y).forEach((p,i)=>s+=tree(p[0],p[1],z,i%2?'gA':'gB',9+(i%3)*2));
+ else if(k==='citrus')grid3(x,y).forEach(p=>s+=tree(p[0],p[1],z,'gC',11,1));
+ else if(k==='cactus')grid3(x,y).forEach(p=>{const a=Q(p[0],p[1],z),c=Q(p[0],p[1],z+20);s+=shadow(p[0],p[1],z,6)+`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${c[0].toFixed(1)}" y2="${c[1].toFixed(1)}" stroke="#3e8f5a" stroke-width="7" stroke-linecap="round"/><circle cx="${c[0].toFixed(1)}" cy="${(c[1]-4).toFixed(1)}" r="3.5" fill="#e0457b"/>`});
+ else if(k==='shrub')grid3(x,y).forEach(p=>{const c=Q(p[0],p[1],z+8);s+=shadow(p[0],p[1],z,8)+`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="8.5" fill="url(#gB)"/><circle cx="${(c[0]+3).toFixed(1)}" cy="${(c[1]+2).toFixed(1)}" r="1.8" fill="#b3261e"/>`});
+ else if(k==='flower'){for(let j=0;j<5;j++){s+=poly([[x+12,y+14+j*18,z+.5],[x+88,y+14+j*18,z+.5],[x+88,y+22+j*18,z+.5],[x+12,y+22+j*18,z+.5]],'#5f8a43');for(let i=0;i<7;i++){const c=Q(x+16+i*11,y+18+j*18,z+4);s+=`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="2.6" fill="${['#d6497a','#f2c230','#8e6cc9','#ffffff'][(i+j)%4]}"/>`}}}
+ else if(k==='vine')for(let j=0;j<4;j++){const yy=y+18+j*22,a=Q(x+12,yy,z+16),c=Q(x+88,yy,z+16);for(const xx of[x+12,x+88]){const p=Q(xx,yy,z),q=Q(xx,yy,z+18);s+=`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="#6b4a2b" stroke-width="2.5"/>`}s+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${c[0].toFixed(1)}" y2="${c[1].toFixed(1)}" stroke="#4d6b33" stroke-width="7" stroke-linecap="round" opacity=".95"/>`;for(let i=0;i<6;i++){const g=Q(x+18+i*13,yy,z+12);s+=`<circle cx="${g[0].toFixed(1)}" cy="${(g[1]+3).toFixed(1)}" r="2.2" fill="#5b2a6e"/>`}}
+ else if(k==='solar')for(let j=0;j<2;j++){const yy=y+18+j*42;for(const xx of[x+20,x+80]){const p=Q(xx,yy+14,z),q=Q(xx,yy+14,z+18);s+=`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="#7b8794" stroke-width="2.5"/>`}s+=poly([[x+12,yy,z+26],[x+88,yy,z+26],[x+88,yy+28,z+16],[x+12,yy+28,z+16]],'url(#gS)','stroke="#dbe9f6" stroke-width="1"');for(let i=0;i<5;i++)s+=poly([[x+14+i*16,yy+32,z+.5],[x+24+i*16,yy+32,z+.5],[x+24+i*16,yy+38,z+.5],[x+14+i*16,yy+38,z+.5]],'#6f9b4a')}
+ else if(k==='grass')for(let i=0;i<24;i++){const px=x+12+(i%6)*15,py=y+14+Math.floor(i/6)*21,a=Q(px,py,z);s+=`<path d="M${a[0].toFixed(1)} ${a[1].toFixed(1)} q-3 -10 -7 -13 M${a[0].toFixed(1)} ${a[1].toFixed(1)} q0 -12 1 -15 M${a[0].toFixed(1)} ${a[1].toFixed(1)} q3 -9 7 -12" stroke="#7a8c2e" stroke-width="2" fill="none" stroke-linecap="round"/>`}
+ else if(k==='bee')[[25,30],[55,30],[25,60],[55,60]].forEach(o=>{s+=prism(x+o[0],y+o[1],16,14,14,'#f2c230','#f7f3e8','#d9d2bf',z,'stroke="none"')+prism(x+o[0]-1,y+o[1]-1,18,16,3,'#8a6a3a','#6e5530','#5a4527',z+14,'stroke="none"')});
+ else for(let j=0;j<7;j++)s+=poly([[x+8,y+10+j*12.5,z+.6],[x+92,y+10+j*12.5,z+.6],[x+92,y+14+j*12.5,z+.6],[x+8,y+14+j*12.5,z+.6]],'#b88d57');
+ return s;
+}
+function label(x,y,z,txt,dark){
+ const c=Q(x,y,z),w=txt.length*7.6+22;
+ return `<g pointer-events="none"><line x1="${c[0].toFixed(1)}" y1="${(c[1]+13).toFixed(1)}" x2="${c[0].toFixed(1)}" y2="${(c[1]+24).toFixed(1)}" stroke="${dark?'#005581':'#b07800'}" stroke-width="1.5"/><rect x="${(c[0]-w/2).toFixed(1)}" y="${(c[1]-13).toFixed(1)}" width="${w.toFixed(1)}" height="26" rx="5" fill="${dark?'#005581':'#ffb511'}"/><text x="${c[0].toFixed(1)}" y="${(c[1]+5).toFixed(1)}" text-anchor="middle" font-family="Source Sans 3,sans-serif" font-weight="700" font-size="14.5" fill="${dark?'#fff':'#13212c'}">${esc(txt)}</text></g>`;
+}
+function gable(x,y,w,d,h,rh,wl,wr,rf,win,z0=0){
+ const m=y+d/2,Z=v=>v+z0;let s=poly([[x,y+d,Z(h)],[x+w,y+d,Z(h)],[x+w,y+d,Z(0)],[x,y+d,Z(0)]],wl,'class="face"')+poly([[x+w,y,Z(h)],[x+w,y+d,Z(h)],[x+w,y+d,Z(0)],[x+w,y,Z(0)]],wr);
+ s+=poly([[x+w,y,Z(h)],[x+w,m,Z(h+rh)],[x+w,y+d,Z(h)]],wr);
+ s+=poly([[x,y,Z(h)],[x+w,y,Z(h)],[x+w,m,Z(h+rh)],[x,m,Z(h+rh)]],rf[1])+poly([[x,m,Z(h+rh)],[x+w,m,Z(h+rh)],[x+w,y+d,Z(h)],[x,y+d,Z(h)]],rf[0]);
+ if(win)for(let i=0;i<4;i++)s+=poly([[x+10+i*(w-20)/4,y+d,Z(h*.75)],[x+6+(i+1)*(w-20)/4,y+d,Z(h*.75)],[x+6+(i+1)*(w-20)/4,y+d,Z(h*.4)],[x+10+i*(w-20)/4,y+d,Z(h*.4)]],win);
+ return s;
+}
+const ln=(a,b,c,w)=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+function building(g){
+ const {x,y,w,d,id}=g,z=g.z||0;let s='';
+ if(id==='office')s=gable(x,y,w,d,22,13,'#f2ede3','#d8cfbf',['#47566a','#5d6e84'],'#7fb6d8',z);
+ else if(id==='gh'){s=gable(x,y,w,d,18,14,'rgba(206,234,247,.8)','rgba(170,210,232,.85)',['rgba(222,241,250,.9)','rgba(192,225,243,.9)'],0,z);for(let i=1;i<8;i++)s+=`<polyline points="${P(x+i*w/8,y+d,z)} ${P(x+i*w/8,y+d,z+18)} ${P(x+i*w/8,y+d/2,z+32)}" fill="none" stroke="#fff" stroke-width="1.2"/>`}
+ else if(id==='shop')s=gable(x,y,w,d,18,7,'#b9c1ca','#97a1ad',['#7d8794','#8e98a5'],'#5d6874',z);
+ else if(id==='compost')[[16,17,13],[42,18,12],[68,19,11]].forEach(m=>{const c=Q(x+m[0],y+m[1],z);s+=`<ellipse cx="${(c[0]+3).toFixed(1)}" cy="${(c[1]+3).toFixed(1)}" rx="${m[2]+4}" ry="${(m[2]+4)*.5}" fill="rgba(0,0,0,.2)"/><path d="M${(c[0]-m[2]-4).toFixed(1)} ${c[1].toFixed(1)} Q${c[0].toFixed(1)} ${(c[1]-m[2]*2).toFixed(1)} ${(c[0]+m[2]+4).toFixed(1)} ${c[1].toFixed(1)} Z" fill="url(#gM)" class="face"/>`});
+ else if(id==='eng'){s+=gable(x,y,w,d,18,12,'#f6f3ec','#ddd6c8',['#e9edf0','#d3dae0'],'#6fa9cf',z);
+  for(let i=0;i<=8;i++){const px=x+i*w/8;s+=ln(Q(px,y+d+12,z),Q(px,y+d+12,z+14),'#7a5230',2.5)}
+  s+=ln(Q(x,y+d+12,z+14),Q(x+w,y+d+12,z+14),'#7a5230',3);for(let i=0;i<=16;i++){const px=x+i*w/16;s+=ln(Q(px,y+d,z+15),Q(px,y+d+14,z+14),'#9a6a3e',1.5)}}
+ else if(id==='class'){s+=prism(x,y,w,d,30,'#e8ecef','#f7f8f9','#d9dee3',z);s+=poly([[x+4,y+d,z+28],[x+w*.24,y+d,z+28],[x+w*.24,y+d,z+2],[x+4,y+d,z+2]],'#4f8a3c');
+  for(let i=0;i<6;i++){const a=x+w*.3+i*w*.11;s+=poly([[a,y+d,z+24],[a+w*.07,y+d,z+24],[a+w*.07,y+d,z+6],[a,y+d,z+6]],'#7ab3d6')}
+  const pw=(w-12)/4,pd=(d-12)/2;for(let i=0;i<4;i++)for(let j=0;j<2;j++)s+=poly([[x+6+i*pw,y+6+j*pd,z+30.5],[x+3+(i+1)*pw,y+6+j*pd,z+30.5],[x+3+(i+1)*pw,y+3+(j+1)*pd,z+30.5],[x+6+i*pw,y+3+(j+1)*pd,z+30.5]],'url(#gS)');
+  s+=ln(Q(x,y+d,z+34),Q(x+w,y+d,z+34),'#c7d0d8',2)}
+ else if(id==='park'){s+=poly([[x,y,z+.3],[x+w,y,z+.3],[x+w,y+d,z+.3],[x,y+d,z+.3]],'#a7afb7');
+  s+=poly([[x,y,z+.4],[x+w,y,z+.4],[x+w,y+18,z+.4],[x,y+18,z+.4]],'#bfc6cc');
+  for(const yy of[y+28,y+60]){for(const xx of[x+8,x+w-8])s+=ln(Q(xx,yy+10,z),Q(xx,yy+10,z+14),'#8b96a1',2);s+=poly([[x+4,yy,z+17],[x+w-4,yy,z+17],[x+w-4,yy+20,z+12],[x+4,yy+20,z+12]],'url(#gS)','stroke="#e4eef7" stroke-width="1"')}
+  s+=prism(x+14,y+4,34,10,10,'#f2c230','#e7b11e','#c99412',z);s+=prism(x+54,y+4,34,10,10,'#f2c230','#e7b11e','#c99412',z)}
+ else if(id==='over'){s+=poly([[x,y,z+.3],[x+w,y,z+.3],[x+w,y+d,z+.3],[x,y+d,z+.3]],'#b5bcc2','class="face"');for(let i=1;i<8;i++)s+=ln(Q(x+i*w/8,y+6,z+.5),Q(x+i*w/8,y+28,z+.5),'#e8ecef',1.5),s+=ln(Q(x+i*w/8,y+d-28,z+.5),Q(x+i*w/8,y+d-6,z+.5),'#e8ecef',1.5)}
+ else if(id==='rest'){s+=poly([[x,y,z+.3],[x+w,y,z+.3],[x+w,y+d,z+.3],[x,y+d,z+.3]],'#a9c98a');
+  for(const t of[[x+10,y+10],[x+24,y+38],[x+66,y+8],[x+70,y+40],[x+12,y+30]]){const c=Q(t[0],t[1],z+6);s+=`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="7" fill="#8e5bb5"/><circle cx="${(c[0]-2).toFixed(1)}" cy="${(c[1]-2).toFixed(1)}" r="3" fill="#b48ad6"/>`}
+  s+=gable(x+30,y+14,30,22,14,8,'#f4f2ee','#dcd8d0',['#cfd5da','#bcc4cb'],0,z)}
+ else if(id==='demo'){s+=poly([[x,y,z+.3],[x+w,y,z+.3],[x+w,y+d,z+.3],[x,y+d,z+.3]],'#c6ddA0'.toLowerCase());
+  const cx=x+w/2,cy=y+d/2,R=26;
+  for(let i=0;i*18+14<=w;i++)for(let j=0;j*20+12<=d;j++){const bx=x+6+i*18,by=y+6+j*20;if(Math.hypot(bx+6-cx,by+4-cy)<R+12)continue;s+=prism(bx,by,12,9,3,j%2?'#7fb75a':'#8a6a45','#9a7448','#7d5d38',z)}
+  let ring=[];for(let a=0;a<=28;a++){const t=a/28*Math.PI*2;ring.push(Q(cx+Math.cos(t)*R,cy+Math.sin(t)*R,z+16))}
+  s+=`<polygon points="${ring.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="rgba(122,82,48,.14)"/>`;
+  for(let a=0;a<14;a++){const t=a/14*Math.PI*2;s+=ln(Q(cx+Math.cos(t)*R,cy+Math.sin(t)*R,z),Q(cx+Math.cos(t)*R,cy+Math.sin(t)*R,z+16),'#7a5230',2.4)}
+  s+=`<polyline points="${ring.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="#8a5a2b" stroke-width="5"/>`;
+  s+=tree(cx,cy,z,'gB',9)}
+ return s;
+}
+const map=document.getElementById('map'),panel=document.getElementById('panel');
+let filter='all',sel=null;
+const defs=`<defs>
+<radialGradient id="gA" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#7fbf5c"/><stop offset="1" stop-color="#2f6d34"/></radialGradient>
+<radialGradient id="gB" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#9ccc6a"/><stop offset="1" stop-color="#3f7a3a"/></radialGradient>
+<radialGradient id="gC" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#8acb66"/><stop offset="1" stop-color="#2e7a3e"/></radialGradient>
+<radialGradient id="gM" cx=".4" cy=".2" r=".9"><stop offset="0" stop-color="#8a6237"/><stop offset="1" stop-color="#4a3018"/></radialGradient>
+<linearGradient id="gS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f7fc4"/><stop offset="1" stop-color="#173f73"/></linearGradient>
+<linearGradient id="gG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd3ef"/><stop offset="1" stop-color="#4c93bf"/></linearGradient>
+<linearGradient id="gG2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cbbe0"/><stop offset="1" stop-color="#2f6f99"/></linearGradient>
+</defs>`;
+function draw(){
+ let s=defs;
+ s+=prism(-24,-80,748,684,14,'#e4e0d4','#8f8a7c','#7a7569',-14);
+ s+=poly([[-24,-74,.3],[724,-74,.3],[724,-30,.3],[-24,-30,.3]],'#5c656e');
+ for(let i=0;i<14;i++)s+=poly([[-10+i*54,-53,.5],[18+i*54,-53,.5],[18+i*54,-50,.5],[-10+i*54,-50,.5]],'#f2f2f2');
+ s+=poly([[-24,-30,.3],[724,-30,.3],[724,-22,.3],[-24,-22,.3]],'#cfd6c4');
+ s+=poly([[290,-30,.35],[326,-30,.35],[326,8,.35],[290,8,.35]],'#7b848c');
+ s+=poly([[0,0,.3],[460,0,.3],[460,220,.3],[0,220,.3]],'#dfe8cf');
+ s+=poly([[4,4,.5],[356,4,.5],[356,218,.5],[4,218,.5]],'none','stroke="#ffb511" stroke-width="2.5" stroke-dasharray="8 6"');
+ s+=poly([[10,70,.4],[248,70,.4],[248,100,.4],[10,100,.4]],'#e9e3d6');
+ const items=blocks.map(b=>({k:b.x+b.y+100,b})).concat(bldgs.map(g=>({k:g.x+g.y+g.w+g.d,g})));
+
+ [[30,86],[70,86],[110,86],[150,86],[190,86],[230,86],[-14,40],[-14,120],[-14,200],[150,-16],[250,-16],[360,-16],[470,-16],[600,-16],[690,-16]].forEach(t=>items.push({k:t[0]+t[1],t}));
+ items.sort((a,b)=>a.k-b.k);
+ let labels='';
+ for(const it of items){
+  if(it.b){const b=it.b,occ=!!b.p,show=filter==='all'||(filter==='open'&&!occ)||(filter==='occ'&&occ);
+   s+=`<g data-id="${b.id}" tabindex="0" role="button" aria-label="Block ${b.id}, ${occ?esc(b.t):'open'}, ${b.ac} acres" class="${show?'':'dim'}${sel===b.id?' sel':''}">`;
+   s+=prism(b.x,b.y,B,B,H,occ?'#a9cc84':'#dcc093',occ?'#7d6346':'#8a6c4a','#6a5136');
+   s+=plants(b)+'</g>';
+   if(show)labels+=label(b.x+50,b.y+50,occ?60:26,occ?'#'+b.p:'Open · '+b.ac+' ac',occ);
+  } else if(it.g){const g=it.g;
+   s+=`<g data-b="${g.id}" tabindex="0" role="button" aria-label="${esc(g.n)}" class="${sel===g.id?'sel':''}">`+building(g)+'</g>';
+  } else if(it.site){s+=prism(480,360,220,100,H,'#e4ded2','#8d8577','#766f63')}
+ else s+=tree(it.t[0],it.t[1],0,'gB',8);
+ }
+ const short={office:'Main office',gh:'Greenhouses',shop:'Field shop',compost:'Compost demo',demo:'Demo garden',class:'Classrooms & deck',park:'Bus & parking',rest:'Landscape demo',eng:'Engagement Center',over:'Overflow parking'};
+ const lz={compost:26,demo:40,class:72,park:36,rest:30,eng:64,office:58,gh:56,shop:34,over:14};
+ labels+=label(250,-52,8,'Main road',true);
+ bldgs.forEach(g=>{if(lz[g.id])labels+=label(g.x+g.w/2,g.y+g.d/2,lz[g.id]+(g.z||0),short[g.id],true)});
+
+ map.innerHTML=s+labels;
+}
+function stats(){
+ const open=blocks.filter(b=>!b.p),occ=blocks.filter(b=>b.p),oa=open.reduce((a,b)=>a+b.ac,0);
+ document.getElementById('stats').innerHTML=`<div class="stat"><b>${occ.length}</b><span>projects in the field</span></div><div class="stat o"><b>${open.length}</b><span>open blocks</span></div><div class="stat o"><b>${oa} ac</b><span>open (sample sizes)</span></div>`;
+}
+const rates={uc:{l:39.82,s:1.24,f:1985.76,n:'UC-affiliated PI'},full:{l:77.33,s:2.58,f:3228.88,n:'full cost'},nonuc:{l:105.16,s:3.51,f:4391.28,n:'non-UC'}};
+const WATER=2.09;
+const R=()=>rates[document.getElementById('rate').value];
+const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=id=>Math.max(0,parseFloat(document.getElementById(id).value)||0);
+function show(id){
+ sel=id;draw();
+ const b=blocks.find(x=>x.id===id);
+ if(b){
+  if(b.p)panel.innerHTML=`<div class="hd"><span class="tag occ">In use</span><h2>Block ${esc(b.id)}</h2><p>${esc(b.t)}</p></div><dl><dt>Project</dt><dd>#${esc(b.p)}</dd><dt>Lead</dt><dd>${esc(b.pi)}</dd><dt>Area</dt><dd>${b.ac} acres</dd></dl><p class="note">Interested in collaborating? The Center can connect you with the project lead.</p>`;
+  else{panel.innerHTML=`<div class="hd"><span class="tag open">Open</span><h2>Block ${esc(b.id)}</h2><p>Open field land, ready for a new trial: vegetables, row crops, demonstrations or technology testing.</p></div><dl><dt>Area</dt><dd>${b.ac} acres</dd><dt>Field rent</dt><dd>$${fmt(b.ac*R().f)} per year for the whole block (${esc(R().n)})</dd></dl><button class="btn" id="use" type="button">Price a trial here</button>`;
+   document.getElementById('use').addEventListener('click',()=>{document.getElementById('acres').value=Math.min(b.ac,1);calc();document.getElementById('est').scrollIntoView({behavior:'smooth'})})}
+ } else {const g=bldgs.find(x=>x.id===id);panel.innerHTML=`<div class="hd"><span class="tag bld">Campus</span><h2>${esc(g.n)}</h2></div><p style="margin:0">${esc(g.d)}</p>`}
+}
+let last='';
+function calc(){
+ const r=R(),ac=num('acres'),yr=Math.max(1,num('years')),h=num('hours'),sq=num('sqft'),w=num('ccf');
+ const items=[['Field rent',ac*r.f*yr,'#005581',`${ac} ac × $${fmt(r.f)}/ac/yr × ${yr} yr`],['Labor',h*r.l,'#1295d8',`${h} hr × $${fmt(r.l)}/hr`],['Greenhouse',sq*r.s*yr,'#ffb511',`${sq} sq ft × $${fmt(r.s)}/sq ft/yr × ${yr} yr`],['Water',w*WATER,'#72cdf4',`${w} CCF × $${WATER}/CCF`]];
+ const tot=items.reduce((a,i)=>a+i[1],0),mx=Math.max(...items.map(i=>i[1]),1);
+ document.getElementById('sum').innerHTML=`<div style="color:var(--soft);font-weight:700">Estimated cost, ${esc(r.n)}</div><div class="total">$${fmt(tot)}</div>`;
+ document.getElementById('rows').innerHTML=items.map(i=>`<div class="row" title="${esc(i[3])}"><span>${i[0]}</span><div class="track"><i style="width:${(i[1]/mx*100).toFixed(1)}%;background:${i[2]}"></i></div><b>$${fmt(i[1])}</b></div>`).join('');
+ last=`SCREC cost estimate (${r.n}, 2026–27 rates)\n`+items.map(i=>`${i[0]}: $${fmt(i[1])} (${i[3]})`).join('\n')+`\nTotal: $${fmt(tot)}\nEstimate only; final budget confirmed by South Coast REC.`;
+}
+const presets=[
+ {n:'Lettuce, ¼ acre, one season',v:{acres:.25,years:1,hours:40,sqft:0,ccf:30}},
+ {n:'Greenhouse pot trial',v:{acres:0,years:1,hours:20,sqft:200,ccf:5}},
+ {n:'1-acre orchard trial',v:{acres:1,years:1,hours:120,sqft:0,ccf:300}},
+ {n:'Demo garden, ½ acre, 3 years',v:{acres:.5,years:3,hours:150,sqft:0,ccf:200}}
+];
+document.getElementById('presets').innerHTML=presets.map((p,i)=>`<button class="pre" type="button" id="pre-${i}" data-i="${i}">${p.n}</button>`).join('');
+document.getElementById('presets').addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(!t)return;const v=presets[t.dataset.i].v;for(const k in v)document.getElementById(k).value=v[k];calc()});
+document.getElementById('form').addEventListener('input',()=>{calc();if(sel)show(sel)});
+document.getElementById('form').addEventListener('submit',e=>e.preventDefault());
+document.getElementById('copy').addEventListener('click',async()=>{const n=document.getElementById('copied');try{await navigator.clipboard.writeText(last);n.textContent='Copied. Paste it into your budget justification.'}catch(err){n.textContent=last}});
+map.addEventListener('click',e=>{const g=e.target.closest('[data-id],[data-b]');if(g)show(g.dataset.id||g.dataset.b)});
+map.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const g=e.target.closest('[data-id],[data-b]');if(g){e.preventDefault();show(g.dataset.id||g.dataset.b)}});
+document.querySelector('.filters').addEventListener('click',e=>{const t=e.target.closest('[data-f]');if(!t)return;filter=t.dataset.f;document.querySelectorAll('.filters .chip').forEach(c=>c.setAttribute('aria-pressed',c===t));draw()});
+stats();calc();show('C5');
+const blkSel=document.getElementById('i-block');
+blkSel.innerHTML=['No preference'].concat(blocks.filter(b=>!b.p).map(b=>'Open block '+b.id)).concat(['Greenhouse or lathhouse','Demonstration garden (planned)']).map(o=>`<option>${esc(o)}</option>`).join('');
+const ist=document.getElementById('istatus'),send=document.getElementById('i-send');
+let DB=null,USER=null,MYID=null,busy=false;
+const TO='cgnguyen@ucanr.edu';
+const tmo=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
+document.getElementById('iform').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;
+ const v=id=>document.getElementById(id).value.trim();
+ if(!v('i-name')||!v('i-email')||!v('i-msg')){ist.textContent='Please fill in your name, email and plan or question.';return}
+ if(!DB||!MYID){
+  const sub='SCREC inquiry: '+v('i-type')+' from '+v('i-name');
+  const bodyTxt=['Name: '+v('i-name'),'Email: '+v('i-email'),'Affiliation: '+v('i-aff'),'Role: '+v('i-role'),'Request: '+v('i-type'),'Location: '+v('i-block'),'Area: '+v('i-area'),'Start: '+v('i-start'),'','Plan or question:',v('i-msg')].concat(document.getElementById('i-est').checked?['',last]:[]).join('\n');
+  const a=document.createElement('a');a.href='mailto:'+TO+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(bodyTxt);a.textContent='Open the email draft';
+  ist.textContent='Your email app should open with the request filled in. If it doesn\'t, send it to '+TO+'. ';ist.appendChild(a);
+  try{window.location.href=a.href}catch(err){}
+  return}
+ busy=true;send.disabled=true;ist.textContent='Sending…';
+ const item={at:Date.now(),name:v('i-name'),email:v('i-email'),aff:v('i-aff'),role:v('i-role'),type:v('i-type'),block:v('i-block'),area:v('i-area'),start:v('i-start'),msg:v('i-msg'),estimate:document.getElementById('i-est').checked?last:''};
+ try{
+  const ref=DB.doc('inquiries/'+MYID);
+  const snap=await tmo(ref.get(),10000);
+  const items=snap.exists&&Array.isArray(snap.data().items)?snap.data().items.slice(-24):[];
+  items.push(item);
+  await tmo(ref.set({items}),10000);
+  ist.textContent='Thank you. Your request was submitted.';
+  document.getElementById('i-msg').value='';
+ }catch(err){ist.textContent='Sorry, that didn\'t go through. Please try again in a moment.'}
+ busy=false;send.disabled=false;
+});
+function renderInbox(docs){
+ const all=[];docs.forEach(d=>{const x=d.data();(x.items||[]).forEach(i=>all.push(i))});
+ all.sort((a,b)=>(b.at||0)-(a.at||0));
+ const box=document.getElementById('inbox-list');box.textContent='';
+ if(!all.length){const p=document.createElement('p');p.textContent='No submissions yet.';box.appendChild(p);return}
+ for(const i of all){
+  const a=document.createElement('article'),t=document.createElement('b'),m=document.createElement('small'),p=document.createElement('p');
+  t.textContent=(i.type||'Inquiry')+' · '+(i.name||'');
+  m.textContent=[i.email,i.aff,i.role,i.block,i.area,i.start,i.at?new Date(i.at).toLocaleString():''].filter(Boolean).join(' · ');
+  p.textContent=(i.msg||'')+(i.estimate?'\n\n'+i.estimate:'');
+  a.append(t,m,p);box.appendChild(a);
+ }
+}
+(async()=>{
+ const cl=window.claude;if(!cl||!cl.use)return;
+ try{
+  [DB,USER]=await Promise.all([cl.use('db'),cl.use('user')]);
+  if(USER)MYID=await USER.id();
+  if(DB&&USER&&(await USER.isOwner())){document.getElementById('inbox').hidden=false;DB.collection('inquiries').onSnapshot(q=>renderInbox(q.docs),()=>{})}
+ }catch(err){}
+})();
+
+}
+</script>
+</body>
+</html>
